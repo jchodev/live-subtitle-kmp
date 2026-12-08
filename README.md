@@ -22,6 +22,11 @@
   - Apple FM：要開咗 Apple Intelligence
   - NVIDIA NIM：自己嘅 API key
 
+## Demo
+https://github.com/user-attachments/assets/c2735737-f5bb-449a-8a49-333faf591985
+
+  
+
 ## 安裝
 
 ```bash
