@@ -2,7 +2,13 @@ package com.jerry.live_subtitle_kmp
 
 private const val MAX_LINES = 500
 
-data class SubtitleLine(val id: Long, val time: String, val text: String)
+data class SubtitleLine(
+    val id: Long,
+    val time: String,
+    val text: String,
+    val translation: String = "",
+    val translatedFrom: String? = null, // the English text [translation] was made from
+)
 
 /** What is on screen. Kept in memory only, so closing the app clears it. */
 data class Transcript(
@@ -22,4 +28,12 @@ data class Transcript(
 
     /** Keeps an unfinished sentence when listening stops. */
     fun stop(): Transcript = live?.let { final(it.text, it.time) } ?: this
+
+    /** Stores the result of translating [source]. A null [translation] means it failed: keep the old one. */
+    fun translated(lineId: Long, source: String, translation: String?): Transcript {
+        fun SubtitleLine.updated() =
+            if (id != lineId) this
+            else copy(translation = translation ?: this.translation, translatedFrom = source)
+        return copy(lines = lines.map { it.updated() }, live = live?.updated())
+    }
 }

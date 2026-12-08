@@ -23,6 +23,7 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "LiveSubtitle"
             packageVersion = "1.0.0"
+            modules("java.net.http") // used to talk to Ollama; left out of the bundled Java otherwise
 
             macOS {
                 bundleID = "com.jerry.livesubtitle"
