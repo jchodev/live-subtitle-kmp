@@ -12,8 +12,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -60,6 +60,7 @@ fun App(
     var display by remember { mutableStateOf(saved.display) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val settings = AppSettings(engines.engine, engines.chosenModels, engines.apiKey, variant, interval, display)
@@ -165,6 +166,22 @@ fun App(
     }
 
     MaterialTheme {
+        if (showSettings) {
+            SettingsDialog(
+                engines = engines,
+                variant = variant,
+                onVariant = { variant = it },
+                interval = interval,
+                onInterval = { interval = it },
+                display = display,
+                onDisplay = { display = it },
+                message = settingsMessage,
+                onImport = ::importSettings,
+                onExport = ::exportSettings,
+                onClear = { confirmClear = true },
+                onClose = { showSettings = false },
+            )
+        }
         if (confirmClear) {
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
@@ -184,6 +201,7 @@ fun App(
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -196,21 +214,15 @@ fun App(
                         },
                         enabled = running,
                     ) { Text("Stop") }
-                    Text(status)
+                    Text(status, Modifier.weight(1f))
+                    IconButton(onClick = { showSettings = true }) { Text("⚙", fontSize = 26.sp) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("設定")
-                    TextButton(onClick = ::importSettings) { Text("匯入") }
-                    TextButton(onClick = ::exportSettings) { Text("匯出") }
-                    TextButton(onClick = { confirmClear = true }) {
-                        Text("清除", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                settingsMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                EnginePanel(engines, variant)
-                Choices("翻譯成", ChineseVariant.entries, variant, { it.label }) { variant = it }
-                Choices("中文更新", UpdateInterval.entries, interval, { it.label }) { interval = it }
-                Choices("顯示", DisplayMode.entries, display, { it.label }) { display = it }
+                Text(
+                    "${engines.engine.label} · ${engines.model ?: "未揀 model（撳 ⚙）"} · ${variant.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray,
+                )
+                engines.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 LinearProgressIndicator(
                     progress = { meter(level) },
                     modifier = Modifier.fillMaxWidth().height(6.dp),
@@ -224,16 +236,6 @@ fun App(
                 }
                 Subtitles(transcript, display, Modifier.fillMaxWidth().weight(1f))
             }
-        }
-    }
-}
-
-@Composable
-private fun <T> Choices(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title)
-        options.forEach { option ->
-            FilterChip(selected = option == selected, onClick = { onSelect(option) }, label = { Text(label(option)) })
         }
     }
 }
