@@ -1,0 +1,3 @@
+native/audio-helper/main.swift contains Core Audio tap setup adapted from
+Cicada (https://github.com/wquguru/cicada), licensed under the Apache License 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
