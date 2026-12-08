@@ -1,9 +1,9 @@
 package com.jerry.live_subtitle_kmp
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,8 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -35,44 +33,71 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val RATE_LIMIT_PAUSE_MS = 5000L
 private const val SILENCE = 0.0001f
 private const val SILENT_TICKS_BEFORE_HINT = 50 // the helper reports 10 times a second
 
-/** Step 3: live English subtitles with Ollama translation. [now] gives the time shown beside each sentence. */
+/** Live English subtitles with translation. [now] gives the time shown beside each sentence. */
 @Composable
-fun App(audio: AudioCapture, translator: Translator, now: () -> String) {
+fun App(
+    audio: AudioCapture,
+    ollama: Translator,
+    appleFm: Translator,
+    nim: KeyedTranslator,
+    store: SettingsStore,
+    now: () -> String,
+) {
     var running by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("撳 Start，然後播一段英文 YouTube") }
     var level by remember { mutableStateOf(0f) }
     var silentTicks by remember { mutableStateOf(0) }
     var transcript by remember { mutableStateOf(Transcript()) }
 
-    var models by remember { mutableStateOf(emptyList<String>()) }
-    var model by remember { mutableStateOf<String?>(null) }
-    var variant by remember { mutableStateOf(ChineseVariant.Traditional) }
-    var interval by remember { mutableStateOf(UpdateInterval.Auto) }
-    var display by remember { mutableStateOf(DisplayMode.Both) }
-    var problem by remember { mutableStateOf<String?>(null) }
+    val saved = remember { store.load() }
+    val engines = remember { EngineState(ollama, appleFm, nim).apply { restore(saved) } }
+    var variant by remember { mutableStateOf(saved.variant) }
+    var interval by remember { mutableStateOf(saved.interval) }
+    var display by remember { mutableStateOf(saved.display) }
+    var settingsMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    suspend fun loadModels() {
-        try {
-            models = translator.models()
-            if (model !in models) model = models.firstOrNull()
-            problem = if (models.isEmpty()) "Ollama 冇任何 model，請先 ollama pull 一個" else null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            problem = "連唔到 Ollama，開咗未？開咗就撳「重新整理」"
-        }
+    val settings = AppSettings(engines.engine, engines.chosenModels, engines.apiKey, variant, interval, display)
+
+    // Remember every change. The short wait avoids writing on each typed character.
+    LaunchedEffect(settings) {
+        delay(300)
+        runCatching { store.save(settings) }.onFailure { settingsMessage = "儲唔到設定：${it.message}" }
     }
 
-    LaunchedEffect(Unit) { loadModels() }
+    fun exportSettings() {
+        settingsMessage = runCatching { store.export(settings) }.fold(
+            onSuccess = { path -> path?.let { "已匯出到 $it（入面有明文 API key，唔好 share）" } },
+            onFailure = { "匯出失敗：${it.message}" },
+        )
+    }
+
+    fun importSettings() {
+        runCatching { store.import() }
+            .onSuccess { imported ->
+                if (imported == null) return
+                engines.restore(imported)
+                variant = imported.variant
+                interval = imported.interval
+                display = imported.display
+                settingsMessage = "已匯入設定"
+                scope.launch { engines.loadModels() }
+            }
+            .onFailure { settingsMessage = "匯入失敗：${it.message}" }
+    }
+
+    LaunchedEffect(Unit) { engines.checkAppleFm() }
+    LaunchedEffect(engines.engine) { engines.loadModels() }
 
     // Translates one thing at a time, so a slow model never piles up requests.
-    LaunchedEffect(model, variant, interval, display) {
-        val chosen = model ?: return@LaunchedEffect
+    LaunchedEffect(engines.engine, engines.model, engines.apiKey, variant, interval, display) {
+        val chosen = engines.model ?: return@LaunchedEffect
         if (display == DisplayMode.Original) return@LaunchedEffect
+        val translator = engines.translator
         var lastDraft: TimeMark? = null
         while (true) {
             val due = lastDraft.let { it == null || it.elapsedNow().inWholeMilliseconds >= interval.minGapMs }
@@ -83,11 +108,15 @@ fun App(audio: AudioCapture, translator: Translator, now: () -> String) {
             }
             if (job.isDraft) lastDraft = TimeSource.Monotonic.markNow()
             val result = try {
-                translator.translate(job.text, variant, chosen).also { problem = null }
+                translator.translate(job.text, variant, chosen).also { engines.problem = null }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RateLimitedException) {
+                engines.problem = e.message
+                delay(RATE_LIMIT_PAUSE_MS)
+                continue // not marked as done, so it is tried again
             } catch (e: Exception) {
-                problem = "翻譯失敗：${e.message ?: e.toString()}"
+                engines.problem = "翻譯失敗：${e.message ?: e.toString()}"
                 null
             }
             transcript = transcript.translated(job.lineId, job.text, result)
@@ -124,6 +153,7 @@ fun App(audio: AudioCapture, translator: Translator, now: () -> String) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -137,19 +167,15 @@ fun App(audio: AudioCapture, translator: Translator, now: () -> String) {
                         enabled = running,
                     ) { Text("Stop") }
                     Text(status)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = ::importSettings) { Text("匯入設定") }
+                    TextButton(onClick = ::exportSettings) { Text("匯出設定") }
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Ollama")
-                    ModelPicker(models, model) { model = it }
-                    TextButton(onClick = { scope.launch { loadModels() } }) { Text("重新整理") }
-                }
+                settingsMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                EnginePanel(engines, variant)
                 Choices("翻譯成", ChineseVariant.entries, variant, { it.label }) { variant = it }
                 Choices("中文更新", UpdateInterval.entries, interval, { it.label }) { interval = it }
                 Choices("顯示", DisplayMode.entries, display, { it.label }) { display = it }
-                problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 LinearProgressIndicator(
                     progress = { meter(level) },
                     modifier = Modifier.fillMaxWidth().height(6.dp),
@@ -162,27 +188,6 @@ fun App(audio: AudioCapture, translator: Translator, now: () -> String) {
                     )
                 }
                 Subtitles(transcript, display, Modifier.fillMaxWidth().weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModelPicker(models: List<String>, selected: String?, onSelect: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }, enabled = models.isNotEmpty()) {
-            Text(selected ?: "冇 model")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            models.forEach { name ->
-                DropdownMenuItem(
-                    text = { Text(name) },
-                    onClick = {
-                        onSelect(name)
-                        open = false
-                    },
-                )
             }
         }
     }

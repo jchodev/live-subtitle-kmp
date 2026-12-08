@@ -1,8 +1,8 @@
 package com.jerry.live_subtitle_kmp
 
-enum class ChineseVariant(val label: String, val promptName: String) {
-    Traditional("繁中", "Traditional Chinese (繁體中文) in standard written style, not Cantonese colloquial"),
-    Simplified("簡中", "Simplified Chinese (简体中文)"),
+enum class ChineseVariant(val label: String, val code: String, val promptName: String) {
+    Traditional("繁中", "zh-tw", "Traditional Chinese (繁體中文) in standard written style, not Cantonese colloquial"),
+    Simplified("簡中", "zh-cn", "Simplified Chinese (简体中文)"),
 }
 
 /** [minGapMs] is the shortest time between two translations of the sentence still being spoken. */
@@ -19,16 +19,44 @@ enum class DisplayMode(val label: String) {
     Original("Original"),
 }
 
-/** One translation engine. Ollama now; Apple FM and NVIDIA NIM later. */
+enum class Engine(val label: String) {
+    Ollama("Ollama"),
+    AppleFm("Apple FM"),
+    Nim("NVIDIA NIM"),
+}
+
+/** Tested to work well for live subtitles on NVIDIA NIM. */
+const val RECOMMENDED_NIM_MODEL = "nvidia/riva-translate-4b-instruct-v2"
+
+/** Puts the recommended model at the top of the list, when it is there. */
+fun recommendedFirst(models: List<String>): List<String> =
+    models.sortedBy { it != RECOMMENDED_NIM_MODEL }
+
+/** The engine asked us to slow down; try the same text again later. */
+class RateLimitedException : Exception("NVIDIA 話太密喇，等一陣再試")
+
+/** One translation engine. */
 interface Translator {
     suspend fun models(): List<String>
     suspend fun translate(text: String, target: ChineseVariant, model: String): String
+}
+
+/** An engine that needs the user's own API key. */
+interface KeyedTranslator : Translator {
+    var apiKey: String
 }
 
 fun translationPrompt(target: ChineseVariant): String =
     "You translate live English subtitles into ${target.promptName}. " +
         "Reply with the translation only: no explanations, no quotes, no English. " +
         "The text may be an unfinished sentence; translate what is there and do not complete it."
+
+/**
+ * The system message to send to [model]. NVIDIA's riva-translate models are translation-only and
+ * expect just a lowercase language pair; anything else makes them answer in random languages.
+ */
+fun systemMessage(model: String, target: ChineseVariant): String =
+    if ("riva-translate" in model.lowercase()) "en-${target.code}" else translationPrompt(target)
 
 /** Removes the reasoning block some models print before the answer. */
 fun cleanTranslation(reply: String): String =

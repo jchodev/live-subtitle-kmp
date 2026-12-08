@@ -32,6 +32,22 @@ class TranslationTest {
     }
 
     @Test
+    fun rivaTranslateGetsOnlyTheLanguagePair() {
+        val riva = "nvidia/riva-translate-4b-instruct-v2"
+
+        assertEquals("en-zh-cn", systemMessage(riva, ChineseVariant.Simplified))
+        assertEquals("en-zh-tw", systemMessage(riva, ChineseVariant.Traditional))
+        assertEquals(translationPrompt(ChineseVariant.Simplified), systemMessage("qwen", ChineseVariant.Simplified))
+    }
+
+    @Test
+    fun recommendedModelIsListedFirst() {
+        val models = listOf("a/one", RECOMMENDED_NIM_MODEL, "z/two")
+
+        assertEquals(listOf(RECOMMENDED_NIM_MODEL, "a/one", "z/two"), recommendedFirst(models))
+    }
+
+    @Test
     fun removesThinkingBlock() {
         assertEquals("你好", cleanTranslation("<think>\nhmm\n</think>\n你好 "))
     }

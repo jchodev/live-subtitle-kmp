@@ -59,7 +59,7 @@ class OllamaTranslator(private val baseUrl: String = "http://127.0.0.1:11434") :
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "system")
-                    put("content", translationPrompt(target))
+                    put("content", systemMessage(model, target))
                 }
                 addJsonObject {
                     put("role", "user")

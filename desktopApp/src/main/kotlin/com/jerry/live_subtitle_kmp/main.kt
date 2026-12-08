@@ -9,7 +9,10 @@ import java.time.format.DateTimeFormatter
 
 private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 private val audio = HelperAudioCapture()
-private val translator = OllamaTranslator()
+private val ollama = OllamaTranslator()
+private val appleFm = AppleFmTranslator()
+private val nim = NimTranslator()
+private val settings = FileSettingsStore()
 
 fun main() = application {
     Window(
@@ -17,6 +20,6 @@ fun main() = application {
         title = "LiveSubtitle",
         state = rememberWindowState(width = 900.dp, height = 700.dp),
     ) {
-        App(audio, translator, now = { LocalTime.now().format(clock) })
+        App(audio, ollama, appleFm, nim, settings, now = { LocalTime.now().format(clock) })
     }
 }

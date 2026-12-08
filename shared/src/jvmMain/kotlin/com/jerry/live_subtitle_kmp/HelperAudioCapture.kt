@@ -1,6 +1,5 @@
 package com.jerry.live_subtitle_kmp
 
-import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -14,10 +13,9 @@ import kotlinx.coroutines.launch
 /** Runs the Swift `audio-helper` that scripts/run.sh puts next to the app's launcher (macOS). */
 class HelperAudioCapture : AudioCapture {
     override fun capture(): Flow<CaptureEvent> = callbackFlow {
-        val helper = ProcessHandle.current().info().command().orElse(null)
-            ?.let { File(it).resolveSibling("audio-helper") }
+        val helper = bundledHelper("audio-helper")
 
-        if (helper == null || !helper.canExecute()) {
+        if (helper == null) {
             send(CaptureEvent.Failed("搵唔到 audio-helper。請用 scripts/run.sh 開 app，唔好喺 IDE 撳 Run。"))
             close()
             awaitClose()
