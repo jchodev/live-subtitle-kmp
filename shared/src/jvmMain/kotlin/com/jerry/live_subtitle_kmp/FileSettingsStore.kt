@@ -73,6 +73,11 @@ class FileSettingsStore(
 
     override fun save(settings: AppSettings) = write(file, settings)
 
+    override fun clear() {
+        // The ".bad" copy of an unreadable file can hold the key too.
+        listOf(file, File(file.path + ".bad")).forEach { Files.deleteIfExists(it.toPath()) }
+    }
+
     override fun export(settings: AppSettings): String? {
         val target = pick("匯出設定", FileDialog.SAVE) ?: return null
         write(target, settings)

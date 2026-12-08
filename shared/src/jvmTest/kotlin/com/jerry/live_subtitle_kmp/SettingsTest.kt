@@ -29,6 +29,20 @@ class SettingsTest {
     }
 
     @Test
+    fun clearRemovesTheFile() {
+        val folder = kotlin.io.path.createTempDirectory().toFile()
+        val file = File(folder, "settings.json")
+        val store = FileSettingsStore(file)
+        store.save(settings)
+
+        store.clear()
+
+        assertEquals(false, file.exists())
+        assertEquals(AppSettings(), store.load())
+        folder.deleteRecursively()
+    }
+
+    @Test
     fun refusesOtherJsonFiles() {
         assertFails { decodeSettings("""{"engine":"Nim"}""") }
     }

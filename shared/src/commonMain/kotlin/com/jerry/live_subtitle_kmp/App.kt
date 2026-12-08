@@ -3,7 +3,6 @@ package com.jerry.live_subtitle_kmp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +59,7 @@ fun App(
     var interval by remember { mutableStateOf(saved.interval) }
     var display by remember { mutableStateOf(saved.display) }
     var settingsMessage by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val settings = AppSettings(engines.engine, engines.chosenModels, engines.apiKey, variant, interval, display)
@@ -88,6 +89,20 @@ fun App(
                 scope.launch { engines.loadModels() }
             }
             .onFailure { settingsMessage = "匯入失敗：${it.message}" }
+    }
+
+    fun clearSettings() {
+        runCatching { store.clear() }
+            .onSuccess {
+                val defaults = AppSettings()
+                engines.restore(defaults)
+                variant = defaults.variant
+                interval = defaults.interval
+                display = defaults.display
+                settingsMessage = "已清除設定同 API key"
+                scope.launch { engines.loadModels() }
+            }
+            .onFailure { settingsMessage = "清除失敗：${it.message}" }
     }
 
     LaunchedEffect(Unit) { engines.checkAppleFm() }
@@ -150,10 +165,25 @@ fun App(
     }
 
     MaterialTheme {
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("清除設定？") },
+                text = { Text("會刪除已儲嘅設定同 NVIDIA API key，唔可以復原。你匯出過嘅檔案唔受影響。") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmClear = false
+                            clearSettings()
+                        },
+                    ) { Text("清除", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+            )
+        }
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -167,9 +197,14 @@ fun App(
                         enabled = running,
                     ) { Text("Stop") }
                     Text(status)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = ::importSettings) { Text("匯入設定") }
-                    TextButton(onClick = ::exportSettings) { Text("匯出設定") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("設定")
+                    TextButton(onClick = ::importSettings) { Text("匯入") }
+                    TextButton(onClick = ::exportSettings) { Text("匯出") }
+                    TextButton(onClick = { confirmClear = true }) {
+                        Text("清除", color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 settingsMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 EnginePanel(engines, variant)

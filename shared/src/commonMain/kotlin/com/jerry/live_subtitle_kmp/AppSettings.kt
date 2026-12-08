@@ -16,6 +16,9 @@ interface SettingsStore {
 
     fun save(settings: AppSettings)
 
+    /** Deletes the saved settings, including the API key. Exported copies are left alone. */
+    fun clear()
+
     /** Asks where to put a copy. Returns the file's path, or null if the user cancelled. */
     fun export(settings: AppSettings): String?
 

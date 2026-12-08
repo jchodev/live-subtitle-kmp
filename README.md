@@ -21,7 +21,7 @@
 ## 設定
 
 自動儲喺 `~/Library/Application Support/LiveSubtitle/settings.json`。
-可以用 app 入面嘅「匯入／匯出設定」備份或搬機。
+可以用 app 入面嘅「匯入／匯出」備份或搬機，「清除」會刪除設定同 API key。
 
 **注意：檔案入面嘅 NVIDIA API key 係明文，唔好 commit 或 share。**
 
