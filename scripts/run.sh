@@ -20,6 +20,9 @@ swiftc -O -target arm64-apple-macos26.0 native/audio-helper/main.swift -o "$APP/
 /usr/libexec/PlistBuddy -c "Delete :NSAudioCaptureUsageDescription" "$PLIST" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :NSAudioCaptureUsageDescription string LiveSubtitle listens to the sound your Mac is playing to make subtitles." "$PLIST"
 
+/usr/libexec/PlistBuddy -c "Delete :NSSpeechRecognitionUsageDescription" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string LiveSubtitle turns the sound into text on this Mac." "$PLIST"
+
 codesign --force --sign - "$APP/Contents/MacOS/audio-helper"
 codesign --force --sign - --requirements '=designated => identifier "com.jerry.livesubtitle"' "$APP"
 

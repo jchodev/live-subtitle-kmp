@@ -3,8 +3,10 @@ package com.jerry.live_subtitle_kmp
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -41,5 +43,5 @@ class HelperAudioCapture : AudioCapture {
             runCatching { process.outputStream.close() }
             if (!process.waitFor(1, TimeUnit.SECONDS)) process.destroy()
         }
-    }.flowOn(Dispatchers.IO)
+    }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO) // never drop a finished sentence
 }
