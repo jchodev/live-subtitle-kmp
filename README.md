@@ -3,6 +3,8 @@
 即時字幕 Mac app（Kotlin Multiplatform / Compose Desktop + Swift helper）。
 撳 Start，電腦播緊嘅英文聲會即時出字幕，再翻譯做繁中或簡中。
 
+> **呢個係自用 project，我冇時間做 maintenance。有問題或者想改功能，請自行 fork。**
+
 ## 功能
 
 - 直接收系統聲，唔使裝虛擬音訊裝置
@@ -83,4 +85,7 @@ cd live-subtitle-kmp
 
 ## Credits
 
-收系統聲同語音辨識部分參考並改寫自 [Cicada](https://github.com/wquguru/cicada)（Apache-2.0），詳見 [NOTICE](NOTICE)。
+多謝以下兩個 project：
+
+- [Cicada](https://github.com/wquguru/cicada)（Apache-2.0）：收系統聲同語音辨識部分參考並改寫自佢，詳見 [NOTICE](NOTICE)
+- [聽攏有 tinglongwu](https://github.com/sunososobro-hub/tinglongwu/)：輕型、唔儲嘢、接 Apple FM 嘅做法啟發咗呢個 app
